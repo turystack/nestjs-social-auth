@@ -1,0 +1,1 @@
+export const SOCIAL_AUTH_ADAPTERS = Symbol('SOCIAL_AUTH_ADAPTERS')
