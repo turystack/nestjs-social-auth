@@ -3,7 +3,7 @@
 	"name": "@turystack/nestjs-social-auth",
 	"description": "Social OAuth identity resolution for NestJS: Google, Facebook, Microsoft, and Apple.",
 	"private": false,
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"type": "module",
 	"packageManager": "pnpm@10.12.3",
 	"sideEffects": false,
