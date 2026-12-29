@@ -1,3 +1,5 @@
+import type { SocialAuthUnauthorizedException } from '@/exceptions/social-auth-unauthorized.exception.js'
+
 export type SocialAuthProvider = 'apple' | 'facebook' | 'google' | 'microsoft'
 
 type BaseProfile = {
@@ -59,12 +61,19 @@ export type SocialAuthResolveOptions = {
 	 * another sign-in cannot be replayed. Left out, the claim is not looked at.
 	 */
 	nonce?: string
+	/**
+	 * The error thrown in place of `SocialAuthUnauthorizedException` when the
+	 * token is refused, whatever the reason. For a route where the person is
+	 * already signed in — linking an identity to the open account —: a 401
+	 * there reads as a session that ended. Any other failure passes untouched.
+	 */
+	refusal?: (error: SocialAuthUnauthorizedException) => Error
 }
 
 /**
  * Only the Google and Apple adapters check a `nonce`. For any other provider,
- * or a provider that may be another, the options do not compile: a `nonce`
- * silently ignored would pass for a checked one.
+ * or a provider that may be another, one does not compile: a `nonce` silently
+ * ignored would pass for a checked one.
  */
 export type SocialAuthResolveOptionsOf<P extends SocialAuthProvider> = [
 	P,
@@ -72,7 +81,9 @@ export type SocialAuthResolveOptionsOf<P extends SocialAuthProvider> = [
 	'apple' | 'google',
 ]
 	? SocialAuthResolveOptions
-	: never
+	: Omit<SocialAuthResolveOptions, 'nonce'> & {
+			nonce?: never
+		}
 
 /**
  * Every client id the product holds at the provider: the site's and each

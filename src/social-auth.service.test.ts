@@ -70,8 +70,8 @@ describe('SocialAuthService', () => {
 		const service = await createService(new Map())
 
 		await expect(
-			// @ts-expect-error only Google and Apple check a nonce.
 			service.resolveIdentity('facebook', 'token', {
+				// @ts-expect-error only Google and Apple check a nonce.
 				nonce: 'nonce-1',
 			}),
 		).rejects.toThrow(SocialAuthUnauthorizedException)
@@ -104,5 +104,81 @@ describe('SocialAuthService', () => {
 		await expect(service.resolveIdentity('apple', 'bad-token')).rejects.toThrow(
 			SocialAuthUnauthorizedException,
 		)
+	})
+
+	describe('with the error of a refused token chosen by the caller', () => {
+		class LinkRefused extends Error {}
+
+		const refusal = () => new LinkRefused('The identity could not be verified.')
+		const failingWith = (error: Error) =>
+			createService(
+				new Map([
+					[
+						'apple',
+						{
+							resolveIdentity: vi.fn().mockRejectedValue(error),
+						},
+					],
+				]),
+			)
+
+		it('should throw it for a refused token', async () => {
+			const service = await failingWith(new SocialAuthUnauthorizedException())
+
+			await expect(
+				service.resolveIdentity('apple', 'bad-token', {
+					refusal,
+				}),
+			).rejects.toThrow(LinkRefused)
+		})
+
+		it('should throw it for a provider that is not configured, which takes no nonce', async () => {
+			const service = await createService(new Map())
+
+			await expect(
+				service.resolveIdentity('facebook', 'token', {
+					refusal,
+				}),
+			).rejects.toThrow(LinkRefused)
+		})
+
+		it('should hand it the refusal it replaces', async () => {
+			const refused = new SocialAuthUnauthorizedException('Expired.')
+			const service = await failingWith(refused)
+			const received = vi.fn(refusal)
+
+			await expect(
+				service.resolveIdentity('apple', 'bad-token', {
+					refusal: received,
+				}),
+			).rejects.toThrow(LinkRefused)
+			expect(received).toHaveBeenCalledWith(refused)
+		})
+
+		it('should let any other failure through', async () => {
+			const service = await failingWith(new Error('network down'))
+
+			await expect(
+				service.resolveIdentity('apple', 'token', {
+					refusal,
+				}),
+			).rejects.toThrow('network down')
+		})
+
+		it('should keep the nonce for the adapter and the choice for itself', async () => {
+			const service = await createService()
+
+			await service.resolveIdentity('google', 'valid-token', {
+				nonce: 'nonce-1',
+				refusal,
+			})
+
+			expect(mockAdapter.resolveIdentity).toHaveBeenLastCalledWith(
+				'valid-token',
+				{
+					nonce: 'nonce-1',
+				},
+			)
+		})
 	})
 })

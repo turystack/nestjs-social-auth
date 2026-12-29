@@ -105,6 +105,20 @@ it before sending if the original must stay secret, and pass the hash here.
 Without `nonce` the claim is not looked at. Only Google and Apple check it; for
 Facebook and Microsoft the option does not compile.
 
+## The error of a refused token
+
+A refused token throws a 401, `social_auth.unauthorized`. Where the person is
+already signed in — linking an identity to the open account —, a 401 reads as a
+session that ended, so the caller picks the error:
+
+```ts
+await socialAuth.resolveIdentity(provider, token, {
+  refusal: () => new accountExceptions.verificationFailed(),
+})
+```
+
+It replaces the refusal alone; a network failure passes untouched.
+
 ## Documentation
 
 Options, API reference and examples:
